@@ -34,7 +34,7 @@
     top: 0;
     overflow-y: auto;
     transition: all .25s ease;
-    z-index: 3000;
+    z-index: 1030;
 }
 
 .sidebar .logo {
@@ -666,7 +666,7 @@ body.dark-mode .text-muted { color: #b8c2d1 !important; }
 body.dark-mode .page-title { color: #e5e7eb; }
 @media (max-width: 992px) {
     .btn-toggle-sidebar { display: inline-flex; }
-    .sidebar-open .sidebar-overlay { display: block; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 2000; }
+    .sidebar-open .sidebar-overlay { display: block; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 1020; }
     body.sidebar-open { overflow: hidden; }
     .theme-controls { display: none; }
     .dashboard-months { grid-template-columns: repeat(2,minmax(0,1fr)); }

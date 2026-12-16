@@ -12,20 +12,24 @@
 
     <!-- CSS do sistema -->
     <link rel="stylesheet" href="/assets/css/logs.css">
-    <link rel="stylesheet" href="/assets/css/admin.css?v=20261108-dashboard-menu-3">
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261215-modal-layers-2">
     <link rel="stylesheet" href="/assets/css/badges.css">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&family=Inter:wght@300;400;500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
 
     <style>
+    /* Mantém o menu abaixo dos modais, mesmo com um admin.css antigo no alojamento. */
+    #sidebar { z-index: 1030 !important; }
+    .modal-backdrop { z-index: 1050; }
+    .modal { z-index: 1055; }
     .sidebar-overlay { display: none; border: 0; }
     .btn-toggle-sidebar { display: none; flex-shrink: 0; }
     @media (max-width: 992px) {
-        #sidebar { position: fixed; top: 0; left: -240px; width: 240px; height: 100vh; overflow-y: auto; z-index: 3000; }
+        #sidebar { position: fixed; top: 0; left: -240px; width: 240px; height: 100vh; overflow-y: auto; z-index: 1030; }
         body.sidebar-open #sidebar { left: 0; }
         .content-area { margin-left: 0 !important; min-width: 0; }
         .btn-toggle-sidebar { display: inline-flex !important; }
-        body.sidebar-open .sidebar-overlay { display: block; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 2000; }
+        body.sidebar-open .sidebar-overlay { display: block; position: fixed; inset: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 1020; }
         body.sidebar-open { overflow: hidden; }
     }
     </style>

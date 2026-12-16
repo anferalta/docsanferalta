@@ -7,9 +7,31 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $script:diagnosticsDirectory=$null
 [Console]::OutputEncoding = $utf8
 function Write-Utf8([string] $Path, [string] $Text) { [IO.File]::WriteAllText($Path, $Text, $utf8) }
+function Set-SitePhpHandlers([object] $Manager, [string] $Name, [string] $Cgi) {
+    # Write only the owned site's location in ApplicationHost.config. Keep
+    # handlers locked for lower-level web.config files; no global unlock.
+    $section=$Manager.GetApplicationHostConfiguration().GetSection('system.webServer/handlers',$Name)
+    $handlers=$section.GetCollection()
+    $handlers.Clear()
+    $front=$handlers.CreateElement('add')
+    $front['name']='AnferaltaFrontController'; $front['path']='index.php'
+    $front['verb']='GET,HEAD,POST'; $front['modules']='FastCgiModule'
+    $front['scriptProcessor']=$Cgi; $front['resourceType']='File'; $front['requireAccess']='Script'
+    $handlers.Add($front)
+    $static=$handlers.CreateElement('add')
+    $static['name']='StaticFile'; $static['path']='*'; $static['verb']='GET,HEAD'
+    $static['modules']='StaticFileModule'; $static['resourceType']='File'; $static['requireAccess']='Read'
+    $handlers.Add($static)
+    $Manager.CommitChanges()
+}
 function Invoke-Native([string] $File, [string[]] $Arguments, [int[]] $Allowed = @(0), [hashtable] $Environment = @{}) {
     # Windows quoting follows CommandLineToArgvW; no shell expansion, no secrets in args.
-    $quoted = foreach ($arg in $Arguments) { '"' + [regex]::Replace([regex]::Replace($arg, '(\\*)"', '$1$1\"'), '(\\+)$', '$1$1') + '"' }
+    $quoted = foreach ($arg in $Arguments) {
+        # MSI parses switches itself and rejects quoted /i, /qn, etc. Preserve
+        # literal safe tokens; apply CommandLineToArgvW escaping when needed.
+        if ($arg -ne '' -and $arg -notmatch '[\s"]') { $arg }
+        else { '"' + [regex]::Replace([regex]::Replace($arg, '(\\*)"', '$1$1\"'), '(\\+)$', '$1$1') + '"' }
+    }
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $File; $start.Arguments = $quoted -join ' '
     $start.UseShellExecute = $false; $start.CreateNoWindow = $true
@@ -170,7 +192,7 @@ try {
         if ($result.Code -eq 3010) { $state['vc-runtime']='complete'; Write-Utf8 $stateFile ($state|ConvertTo-Json); Write-Output 'Reinicie o Windows e retome o instalador.'; exit 3010 }
     }
     Stage 'rewrite' {
-        $result=Invoke-Native "$env:WINDIR\System32\msiexec.exe" @('/i',(Join-Path $root 'downloads\rewrite.msi'),'/qn','/norestart') @(0,3010)
+        $result=Invoke-Native "$env:WINDIR\System32\msiexec.exe" @('/i',(Join-Path $root 'downloads\rewrite.msi'),'/qn','/norestart','/L*v',(Join-Path $private 'rewrite-msi.log')) @(0,3010)
         if ($result.Code -eq 3010) { $state['rewrite']='complete'; Write-Utf8 $stateFile ($state|ConvertTo-Json); Write-Output 'Reinicie o Windows e retome o instalador.'; exit 3010 }
     }
     Stage 'php' {
@@ -298,6 +320,11 @@ log-error=$($mysqlData.Replace('\','/'))/mysql-error.log
     }
     Stage 'iis-site' {
         Import-Module WebAdministration
+        # WebAdministration may expose cmdlets without loading MWA into the
+        # current runspace. Load the installed IIS assembly explicitly.
+        $iisAssembly=Join-Path $env:WINDIR 'System32\inetsrv\Microsoft.Web.Administration.dll'
+        if (!(Test-Path -LiteralPath $iisAssembly -PathType Leaf)) { throw 'IIS administration assembly missing; verify IIS management components before resuming.' }
+        Add-Type -Path $iisAssembly -ErrorAction Stop
         $existingSite=Test-Path ('IIS:\Sites\'+$siteName)
         if ($existingSite) {
             $site=Get-Item ('IIS:\Sites\'+$siteName)
@@ -316,14 +343,12 @@ log-error=$($mysqlData.Replace('\','/'))/mysql-error.log
         if (!$fastCgi.Count) { Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter 'system.webServer/fastCgi' -Name '.' -Value @{fullPath=$cgi;instanceMaxRequests=10000;requestTimeout=150;activityTimeout=150} }
         $fastCgiFilter="system.webServer/fastCgi/application[@fullPath='$cgi']/environmentVariables"
         if (!(Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter ($fastCgiFilter+"/environmentVariable[@name='PHPRC']"))) { Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $fastCgiFilter -Name '.' -Value @{name='PHPRC';value=$phpRoot} }
-        $handler=[Security.SecurityElement]::Escape($cgi)
         Write-Utf8 (Join-Path $app 'public\web.config') (@"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration><system.webServer>
 <directoryBrowse enabled="false" />
-<handlers><clear /><add name="AnferaltaFrontController" path="index.php" verb="GET,HEAD,POST" modules="FastCgiModule" scriptProcessor="$handler" resourceType="File" requireAccess="Script" /><add name="StaticFile" path="*" verb="GET,HEAD" modules="StaticFileModule" resourceType="File" requireAccess="Read" /></handlers>
 <rewrite><rules>
-<rule name="Block private paths" stopProcessing="true"><match url="(^|/)(\.|vendor(/|$)|App(/|$)|secrets(/|$)|storage(/|$)|backups(/|$)|uploads(/|$))|\.php(/|$)" ignoreCase="true" /><conditions><add input="{URL}" pattern="^/index\.php$" negate="true" /></conditions><action type="CustomResponse" statusCode="404" statusReason="Not Found" statusDescription="Not Found" /></rule>
+<rule name="Block private paths" stopProcessing="true"><match url="(^|/)\.|^(vendor|App|secrets|storage|backups|uploads)(/|$)|\.php(/|$)" ignoreCase="true" /><conditions><add input="{URL}" pattern="^/index\.php$" negate="true" /></conditions><action type="CustomResponse" statusCode="404" statusReason="Not Found" statusDescription="Not Found" /></rule>
 <rule name="Front controller" stopProcessing="true"><match url=".*" /><conditions><add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" /></conditions><action type="Rewrite" url="index.php" /></rule>
 </rules></rewrite>
 <httpErrors errorMode="Custom" existingResponse="PassThrough" />
@@ -337,7 +362,8 @@ log-error=$($mysqlData.Replace('\','/'))/mysql-error.log
         if (!$existingSite) { New-Website -Name $siteName -PhysicalPath (Join-Path $app 'public') -ApplicationPool $siteName -IPAddress '*' -Port 443 -HostHeader $inputConfig.Domain -Ssl -SslFlags 1 | Out-Null }
         Stop-WebSite $siteName
         Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Location $siteName -Filter 'system.webServer/security/authentication/anonymousAuthentication' -Name userName -Value ''
-        Invoke-Native "$env:WINDIR\System32\inetsrv\appcmd.exe" @('unlock','config',$siteName,'/section:system.webServer/handlers') | Out-Null
+        $iisManager=New-Object Microsoft.Web.Administration.ServerManager
+        try { Set-SitePhpHandlers $iisManager $siteName $cgi } finally { $iisManager.Dispose() }
         (Get-WebBinding -Name $siteName -Protocol https).AddSslCertificate($thumbprint,'My')
     }
     Stage 'permissions' {

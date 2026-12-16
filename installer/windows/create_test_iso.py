@@ -66,6 +66,12 @@ for name,data in [('SHA256.TXT',(digest+'  AnferaltaDocs-Setup.exe\r\n').encode(
 target=ROOT/('dist/AnferaltaDocs-Ensaio-HTTPS.iso' if lab else 'dist/AnferaltaDocs-Ensaio.iso')
 if '--diagnostico' in sys.argv:
     target=ROOT/'dist/AnferaltaDocs-Ensaio-HTTPS-Diagnostico.iso'
+if '--rewrite-fix' in sys.argv:
+    target=ROOT/'dist/AnferaltaDocs-Ensaio-Retoma-1639.iso'
+if '--iis-site-fix' in sys.argv:
+    target=ROOT/'dist/AnferaltaDocs-Ensaio-Retoma-IIS.iso'
+if '--iis-assembly-fix' in sys.argv:
+    target=ROOT/'dist/AnferaltaDocs-Ensaio-Retoma-IIS-Assembly.iso'
 iso.write(str(target));iso.close()
 check=pycdlib.PyCdlib();check.open(str(target));buf=io.BytesIO()
 check.get_file_from_iso_fp(buf,joliet_path='/AnferaltaDocs-Setup.exe');check.close()

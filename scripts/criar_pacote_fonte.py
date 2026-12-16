@@ -29,7 +29,11 @@ for name in ['composer.json', 'composer.lock', 'LICENSE', '.env.example', 'insta
 for folder in ['App', 'routes', 'cron', 'cli']:
     for path in (root / folder).rglob('*'):
         parts = path.relative_to(root).parts
-        if any(part.lower() in {'storage', 'uploads', 'backups', 'logs', 'vendor', 'public'} for part in parts):
+        excluded = {'storage', 'uploads', 'backups', 'logs', 'vendor', 'public'}
+        # These are template names, not runtime backup/log directories.
+        if parts[:3] in {('App', 'Views', 'admin')}:
+            excluded -= {'backups', 'logs'}
+        if any(part.lower() in excluded for part in parts):
             continue
         if path.suffix in {'.php', '.twig'} and '_bak' not in path.stem:
             include(path)

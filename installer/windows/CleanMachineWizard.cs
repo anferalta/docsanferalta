@@ -80,14 +80,29 @@ namespace AnferaltaDocsSetup
             foreach (var sid in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid }) acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid,null),FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
             new DirectoryInfo(path).SetAccessControl(acl);
         }
-        internal static void ExtractResources(string path)
+        internal static void ExtractResources(string path, bool allowKnownUpgrade = false)
         {
             foreach (string name in Resources) {
                 using (Stream input=Assembly.GetExecutingAssembly().GetManifestResourceStream("AnferaltaDocs.Bootstrap."+name)) {
                     if (input==null) throw new InvalidDataException("Componente do instalador em falta: "+name);
                     string file=Path.Combine(path,name);
                     using (var memory=new MemoryStream()) { input.CopyTo(memory); byte[] content=memory.ToArray();
-                        if (File.Exists(file) && !File.ReadAllBytes(file).SequenceEqual(content)) throw new IOException("Um componente da instalação foi alterado. Reveja a pasta bootstrap antes de retomar.");
+                        if (File.Exists(file) && !File.ReadAllBytes(file).SequenceEqual(content)) {
+                            // Upgrade only exact, previously shipped bootstrap bytes.
+                            // The caller has already checked owner, config, password
+                            // and incomplete state. Unknown modifications still fail.
+                            string[] known = name == "Provision.ps1" ? new[] { "606cc1c013f5140a10ae824c7b6ab594a320db37ba1375a73629c988dbc23150", "5d2d9701393f64b7af09199464e7416d1219fa7242cfab0e9c53274f0209cb07", "010436f5e3190b0167a3ff7c78d6a8692d701f20fc69fd99e3ef858fa77a4d2d" } :
+                                name == "runtimes.json" ? new[] { "9551352ab1b7cf90a13da81eabc6a83b3a29b480ea127b165a5923baa28c3a31" } : null;
+                            string expected = Package.HashFile(file);
+                            if (!allowKnownUpgrade || known == null || !known.Contains(expected))
+                                throw new IOException("Um componente da instalação foi alterado. Reveja a pasta bootstrap antes de retomar.");
+                            Package.CheckParents(file);
+                            string previous = file + ".before-" + expected.Substring(0,12);
+                            if (File.Exists(previous)) {
+                                if (Package.HashFile(previous) != expected) throw new IOException("A cópia do componente anterior foi alterada.");
+                            } else File.Copy(file, previous);
+                            File.WriteAllBytes(file,content);
+                        }
                         if (!File.Exists(file)) File.WriteAllBytes(file,content);
                     }
                 }
@@ -133,7 +148,7 @@ namespace AnferaltaDocsSetup
                 string state=Path.Combine(folder,"state.json");
                 if (File.Exists(state) && serializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(state)).ContainsKey("complete")) throw new IOException("Esta instalação já foi concluída. Use os procedimentos de manutenção.");
                 if (!File.Exists(Path.Combine(folder,"admin-password.txt")) || File.ReadAllText(Path.Combine(folder,"admin-password.txt"))!=adminPassword) throw new IOException("A password inicial deve coincidir com a usada na instalação interrompida.");
-                ExtractResources(folder);
+                ExtractResources(folder,true);
                 var resumeCheck=RunPowerShell(Path.Combine(folder,"Test-CleanMachine.ps1"),"-Destination "+Package.QuoteArgument(root)+" -Resume",null);
                 if (resumeCheck.Item1!=0 || !(bool)serializer.Deserialize<Dictionary<string,object>>(resumeCheck.Item2)["ready"]) throw new IOException("A retoma exige Windows compatível, elevação, espaço livre e nenhum reinício pendente. Conclua o reinício antes de retomar.");
                 Append("A verificar os ficheiros da instalação interrompida...");
