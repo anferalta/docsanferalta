@@ -36,7 +36,7 @@
         {# UTILIZADOR #}
         <span class="user">{{ usuario_nome }}</span>
 
-        <a href="{{ url('/logout') }}" class="logout">Sair</a>
+        <form method="post" action="{{ url('/logout') }}" class="m-0">{{ csrf_field()|raw }}<button type="submit" class="logout">Sair</button></form>
     </div>
 
 </header>

@@ -23,12 +23,12 @@ class DocumentoTramitacaoAnexo extends Model
         return STORAGE_TRAMITACAO . '/' . $this->caminho . $this->ficheiro;
     }
 
-    public static function anexosPorHistorico($id)
+    public static function anexosPorHistorico($id): array
     {
-        return self::query(
-            "SELECT * FROM documento_tramitacao_anexos WHERE tramitacao_id = :id ORDER BY criado_em ASC",
-            ['id' => $id]
-        );
+        return self::query()
+            ->where('tramitacao_id', '=', (int) $id)
+            ->orderBy('criado_em', 'ASC')
+            ->get();
     }
 
     public static function guardarAnexos(int $tramitacao_id): void
@@ -55,6 +55,14 @@ class DocumentoTramitacaoAnexo extends Model
 
         foreach ($_FILES['anexos']['name'] as $i => $nomeOriginal) {
 
+            $erro = $_FILES['anexos']['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+            if ($erro === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            if ($erro !== UPLOAD_ERR_OK) {
+                throw new \RuntimeException('Não foi possível receber o anexo. Verifique o tamanho do ficheiro e tente novamente.');
+            }
+
             $tmp      = $_FILES['anexos']['tmp_name'][$i];
             $tamanho  = $_FILES['anexos']['size'][$i];
             $mime     = mime_content_type($tmp);
@@ -70,12 +78,14 @@ class DocumentoTramitacaoAnexo extends Model
             $destinoDir = STORAGE_TRAMITACAO . '/' . $caminho;
 
             if (!is_dir($destinoDir)) {
-                mkdir($destinoDir, 0770, true);
+                if (!mkdir($destinoDir, 0770, true) && !is_dir($destinoDir)) {
+                    throw new \RuntimeException('Não foi possível criar a pasta dos anexos de tramitação.');
+                }
             }
 
             \App\Services\UploadPolicy::validarUpload($tmp, $nomeOriginal);
             if (!move_uploaded_file($tmp, $destinoDir . $ficheiro)) {
-                continue;
+                throw new \RuntimeException('Não foi possível guardar o anexo de tramitação. Verifique as permissões de escrita.');
             }
 
             self::create([

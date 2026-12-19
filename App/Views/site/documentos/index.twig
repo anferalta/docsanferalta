@@ -98,8 +98,11 @@
         </tbody>
     </table>
 
-    <div class="modal fade" id="previewModal" tabindex="-1">
-        <div class="modal-dialog modal-xl">
+{% endblock %}
+
+{% block modals %}
+    <div class="modal fade" id="previewModal" tabindex="-1" aria-label="Pré-visualização do documento" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-body" id="previewContent">
                     <div class="text-center p-5 text-muted">
@@ -110,6 +113,9 @@
         </div>
     </div>
 
+{% endblock %}
+
+{% block scripts %}
     <script>
         document.addEventListener('click', function (e) {
             if (e.target.closest('[data-bs-target="#previewModal"]')) {

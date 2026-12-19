@@ -32,7 +32,7 @@
             <li><a class="dropdown-item" href="/admin/perfil"><i class="bi bi-person"></i> Perfil</a></li>
             <li><a class="dropdown-item" href="/admin/definicoes"><i class="bi bi-gear"></i> Definições</a></li>
             <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right"></i> Sair</a></li>
+            <li><form method="post" action="/logout" class="m-0">{{ csrf_field()|raw }}<button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Sair</button></form></li>
         </ul>
     </div>
 

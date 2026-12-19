@@ -269,7 +269,29 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (['jpg','jpeg','png','gif','webp'].includes(ext)) {
-            previewContainer.innerHTML = `<img src="${url}" class="img-fluid" style="max-width:100%;max-height:100%;object-fit:contain">`;
+            // A rota sem inline=1 apresenta uma página HTML, não os bytes da imagem.
+            const imageUrl = new URL(url, window.location.origin);
+            imageUrl.searchParams.set('inline', '1');
+            const image = document.createElement('img');
+            image.alt = 'Pré-visualização do anexo';
+            image.className = 'img-fluid';
+            image.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain';
+            image.addEventListener('error', () => {
+                const message = document.createElement('div');
+                message.className = 'p-5 text-center';
+                const text = document.createElement('p');
+                text.textContent = 'Não foi possível carregar a imagem. Abra o anexo para verificar o acesso ao ficheiro.';
+                const link = document.createElement('a');
+                link.href = url;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.className = 'btn btn-primary';
+                link.textContent = 'Abrir anexo';
+                message.append(text, link);
+                previewContainer.replaceChildren(message);
+            }, { once: true });
+            image.src = imageUrl.href;
+            previewContainer.replaceChildren(image);
             return;
         }
 

@@ -31,12 +31,15 @@ class BackupLogger
         );
 
         // Enviar email de erro
-        if (!$sucesso) {
-            self::notificarErro($tipo, $ficheiro, $mensagem);
+        try {
+            if (!$sucesso) {
+                self::notificarErro($tipo, $ficheiro, $mensagem);
+            }
+            self::notificarResultado($tipo, $ficheiro, $sucesso, $texto);
+        } catch (\Throwable $erro) {
+            // A falha de SMTP não deve ocultar o resultado do backup no painel.
+            error_log('Backup: falha na notificacao por email (' . get_class($erro) . ').');
         }
-
-        // Enviar email de sucesso
-        self::notificarResultado($tipo, $ficheiro, $sucesso, $texto);
     }
 
     /**

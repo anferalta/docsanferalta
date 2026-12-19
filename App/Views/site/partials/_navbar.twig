@@ -33,11 +33,11 @@
                         </a>
                     </li>
 
-                    <!-- Logout (GET por enquanto) -->
+                    <!-- Logout protegido por CSRF -->
                     <li class="nav-item">
-                        <a class="nav-link" href="/logout">
+                        <form method="post" action="/logout" class="m-0">{{ csrf_field()|raw }}<button type="submit" class="nav-link border-0 bg-transparent">
                             <i class="bi bi-box-arrow-right me-1"></i> Sair
-                        </a>
+                        </button></form>
                     </li>
 
                 {% else %}

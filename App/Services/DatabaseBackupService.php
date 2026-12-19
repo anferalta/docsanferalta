@@ -52,7 +52,10 @@ class DatabaseBackupService
 
         // Gerar SQL via PDO
         $sql = $this->gerarDumpPDO();
-        file_put_contents($tempSQL, $sql);
+        if (file_put_contents($tempSQL, $sql) !== strlen($sql)) {
+            throw new \RuntimeException('Não foi possível gravar o SQL na pasta de backups. Verifique as permissões de escrita.');
+        }
+        clearstatcache(true, $tempSQL);
 
         if (!$this->validarSQL($tempSQL)) {
             unlink($tempSQL);
@@ -77,7 +80,9 @@ class DatabaseBackupService
             $zip->setEncryptionName("backup.sql", ZipArchive::EM_AES_256, $password);
         }
 
-        $zip->close();
+        if (!$zip->close()) {
+            throw new \RuntimeException('Não foi possível finalizar o ZIP da base de dados. O SQL temporário foi preservado para diagnóstico.');
+        }
         unlink($tempSQL);
 
         // Limpeza automática (manter 30 dias)
@@ -134,7 +139,11 @@ class DatabaseBackupService
 
     private function validarSQL(string $ficheiro): bool
     {
-        return file_exists($ficheiro) && filesize($ficheiro) > 1024;
+        if (!is_file($ficheiro) || !is_readable($ficheiro)) {
+            return false;
+        }
+        $sql = file_get_contents($ficheiro);
+        return is_string($sql) && str_contains($sql, 'CREATE TABLE') && str_ends_with(rtrim($sql), ';');
     }
 
     private function limparAntigos(string $baseDir, int $dias): void

@@ -74,9 +74,9 @@
               <li><hr class="dropdown-divider"></li>
 
               <li>
-                <a class="dropdown-item text-danger" href="/logout">
+                <form method="post" action="/logout" class="m-0">{{ csrf_field()|raw }}<button type="submit" class="dropdown-item text-danger">
                   <i class="fa fa-sign-out-alt"></i> Logout
-                </a>
+                </button></form>
               </li>
 
             </ul>
